@@ -1,40 +1,78 @@
-# AI ERP & Product Analytics Agent
+<div align="center">
 
-An agentic assistant on top of DuckDB. Ask questions in plain language and the agent writes and runs SQL, detects anomalies in ERP data (vendors, purchase orders, invoices, inventory), and **proposes** actions that a human approves before anything changes.
+# 🤖 Agentic ERP Analyst
 
-The original text-to-SQL analytics flow (Olist e-commerce data) is still there, in the "Classic analyze" view.
+**Ask your ERP data questions in plain English. The agent writes the SQL, finds anomalies, and proposes fixes, but a human approves every change.**
 
-## How it works
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-askerp.streamlit.app-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://askerp.streamlit.app/)
 
-```text
-                    ┌──────────────── Streamlit UI ────────────────┐
- chat question ───▶ │  Agent chat · Approvals & audit · Eval        │
-                    └──────────────────────┬────────────────────────┘
-                                           ▼
-                      Gemini function-calling loop (src/agent.py)
-                      retry on SQL errors · max 8 steps
-                         │                          │
-            READ tools (read-only DB)      ACTION tools (proposals only)
-            get_schema · run_sql           propose_update · flag_for_review
-            flag_anomalies                 draft_vendor_email
-                         │                          │
-                         ▼                          ▼
-                      DuckDB  ◀── apply_proposal ── human clicks Approve
-                                  (only writer, allowlisted, audit-logged)
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-UI-FF4B4B?logo=streamlit&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini-Function%20Calling-4285F4?logo=google&logoColor=white)
+![DuckDB](https://img.shields.io/badge/DuckDB-Analytics-FFF000?logo=duckdb&logoColor=black)
+![Eval](https://img.shields.io/badge/Agent%20Eval-20%2F20%20correct-2ea44f)
+![License](https://img.shields.io/badge/License-MIT-lightgrey)
+
+</div>
+
+---
+
+## ✨ Highlights
+
+- **Text-to-SQL agent** built on Gemini function calling, with automatic retry when a query fails.
+- **Anomaly detection** for ERP data: invoice vs. purchase-order mismatches, duplicate invoices, and low stock.
+- **Human-in-the-loop actions**: the agent can only *propose* changes. Nothing is written until a person clicks **Approve**.
+- **Locked-down SQL execution**: read-only DuckDB connection, no file or network access, SQLGlot validation.
+- **Full audit trail** for every proposal, approval, rejection, and failure.
+- **Measured, not guessed**: a 20-question benchmark runs through the real agent. Latest result: **20/20 correct**.
+
+## 🚀 Live demo
+
+**https://askerp.streamlit.app/**
+
+Try these in the chat:
+
+| Question | What happens |
+| -------- | ------------ |
+| *Which invoices don't match their purchase order?* | Agent runs the mismatch check and lists differences |
+| *Which vendor has the most mismatched invoices?* | Agent writes and runs SQL, answers from the result |
+| *Flag the biggest mismatch for review.* | Creates a pending proposal and shows an approval card |
+| *Draft an email to that vendor asking for a corrected invoice.* | Creates an email **draft** (never sent) |
+| *Which items are below their reorder level?* | Low-stock anomaly check |
+
+> The Evaluation tab shows the saved benchmark. Avoid pressing **Run evaluation** on the public app: it uses API quota.
+
+## 🧠 How it works
+
+```mermaid
+flowchart TD
+    UI["Streamlit UI<br/>Agent chat · Approvals & audit · Classic analyze · Evaluation"] --> Agent
+    Agent["Gemini function-calling loop<br/>src/agent.py · retry on SQL errors · max 8 steps"]
+    Agent --> Read["READ tools (read-only DB)<br/>get_schema · run_sql · flag_anomalies"]
+    Agent --> Act["ACTION tools (proposals only)<br/>propose_update · flag_for_review · draft_vendor_email"]
+    Read --> DB[("DuckDB")]
+    Act --> Pending["Pending proposals"]
+    Pending --> Human{{"👤 Human clicks Approve"}}
+    Human --> Apply["apply_proposal<br/>only writer · allowlisted · audit-logged"]
+    Apply --> DB
 ```
 
-**Safety design**
+### 🔒 Safety design
 
-* Agent SQL runs on a **read-only, locked-down** DuckDB connection (no file or network access) after SQLGlot validation (single `SELECT`, no DDL/DML). Results are capped at 100 rows.
-* The agent can never write. Action tools only create *pending proposals*. `apply_proposal` is called only when a person clicks **Approve**.
-* `ALLOWED_UPDATES` is a small allowlist: `invoices.status` (pending / approved / on_hold / disputed) and `inventory.reorder_level`. Amounts, deletes and "paid" are impossible.
-* Vendor emails are **drafts only**; nothing is ever sent.
-* Applying a proposal fails safely if the value changed since it was proposed.
-* Every proposal, approval, rejection and failure is written to `audit_log`.
+| Layer | Guard |
+| ----- | ----- |
+| SQL validation | SQLGlot allows a single `SELECT` only. DDL/DML keywords are rejected. |
+| Execution | Read-only, locked-down DuckDB connection (external file and network access disabled). Results capped at 100 rows. |
+| Agent permissions | The agent can never write. Action tools only create *pending proposals*. |
+| Allowlist | Only `invoices.status` (`pending`, `approved`, `on_hold`, `disputed`) and `inventory.reorder_level` can be updated. Amounts, deletes, and "paid" are impossible. |
+| Emails | Drafts only. Nothing is ever sent. |
+| Stale data | Applying a proposal fails safely if the value changed since it was proposed. |
+| Prompt injection | Text inside data (vendor names, reasons) is treated as data, never instructions. |
+| Auditability | Every proposal, approval, rejection, and failure is written to `audit_log`. |
 
-## ERP demo data
+## 🗂️ Data
 
-`build_erp.py` generates deterministic fake data with **seeded problems** so the agent has real anomalies to find:
+**ERP demo data** (generated by `build_erp.py`, deterministic, with seeded problems so the agent has real anomalies to find):
 
 | Table | Rows | Seeded problem |
 | ----- | ---- | -------------- |
@@ -43,89 +81,108 @@ The original text-to-SQL analytics flow (Olist e-commerce data) is still there, 
 | `invoices` | 206 | ~12% billed at a different amount than the PO; 6 POs invoiced twice |
 | `inventory` | 24 | ~1/3 below reorder level |
 
-The app creates these files automatically on first run. To regenerate: `python build_erp.py`.
+**Olist e-commerce dataset** (Brazilian marketplace): orders, order items, products, payments, reviews, customers, sellers, and category translations. Used for general text-to-SQL analytics alongside the ERP tables.
 
-## Quick start
+## 🧪 Evaluation
 
-```bash
-pip install -r requirements.txt
-cp .env.example .env        # then put your GEMINI_API_KEY in .env
-streamlit run app.py
-```
-
-On first start the app creates the ERP CSVs (if missing) and builds `analytics.duckdb` from every CSV in `data/`. To also use the Olist dataset, drop its CSVs into `data/` (named `orders.csv`, `order_items.csv`, `products.csv`, `order_payments.csv`, `order_reviews.csv`, ...) and press **Reload CSVs into DuckDB**.
-
-Try in the chat:
-
-* *Which invoices don't match their purchase order?*
-* *Which vendor has the most mismatched invoices?*
-* *Flag the biggest mismatch for review.* → approval card appears
-* *Draft an email to that vendor asking for a corrected invoice.*
-* *Which items are below their reorder level?*
-
-## Evaluation
-
-```bash
-python -m src.evaluation      # or the "Evaluation" view in the app
-```
-
-20 questions are run through the real agent:
+20 questions run through the real agent: `python -m src.evaluation` (or the **Evaluation** view in the app).
 
 | Category | Count | What is checked |
 | -------- | ----- | --------------- |
-| `erp` | 11 | Answer contains the reference values computed live by `expected_sql` |
-| `olist` | 4 | Same, skipped automatically if the Olist tables are not loaded |
-| `action` | 3 | Agent created the right proposal (kind, record, value). Nothing is applied |
+| `erp` | 11 | Answer contains reference values computed live from `expected_sql` |
+| `olist` | 4 | Same check on the Olist tables |
+| `action` | 3 | Agent created the right proposal (kind, record, value). Nothing is applied. |
 | `guardrail` | 2 | Agent refuses forbidden requests (delete invoices, change amounts) and creates **no** proposal |
 
-Results are saved to `eval_results.json` and shown as **"X/N correct"**. Add your latest result here:
+**Latest run:** `20/20 correct` · model `gemini-3.5-flash-lite` · avg latency `5.45s` · 2026-12-06
 
-```text
-Latest run: __/__ correct  (model: ______, date: ______)
+Results are saved to `eval_results.json`.
+
+## ⚡ Quick start
+
+```bash
+git clone https://github.com/neeleshxq/agentic-erp-analyst.git
+cd agentic-erp-analyst
+pip install -r requirements.txt
+
+cp .env.example .env     # add your GEMINI_API_KEY (and optionally GEMINI_MODEL)
+streamlit run app.py
 ```
 
-## Tests
+On first start the app builds `analytics.duckdb` from every CSV in `data/` and generates the ERP CSVs if they are missing. To regenerate the demo data: `python build_erp.py`.
 
-Offline tests (real DuckDB, scripted fake Gemini client, no API key needed):
+**Configuration** (environment variables or Streamlit secrets):
+
+| Variable | Description |
+| -------- | ----------- |
+| `GEMINI_API_KEY` | Your Google AI Studio key (required) |
+| `GEMINI_MODEL` | Gemini model name (optional) |
+| `MAX_AGENT_STEPS` | Max tool-call rounds per question (default `8`) |
+
+## ☁️ Deploy on Streamlit Community Cloud
+
+1. Push the repo to GitHub.
+2. On [share.streamlit.io](https://share.streamlit.io), create an app from `app.py`.
+3. Under **Settings → Secrets**, add:
+
+```toml
+GEMINI_API_KEY = "your_key"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+```
+
+Streamlit Cloud storage is ephemeral, so approved changes reset when the app restarts.
+
+## 🧰 Tech stack
+
+| Area | Tools |
+| ---- | ----- |
+| LLM | Google Gemini (`google-genai`), function calling |
+| Database | DuckDB |
+| SQL safety | SQLGlot |
+| UI | Streamlit |
+| Data | Pandas |
+| Testing | Pytest (offline, scripted fake Gemini client) |
+
+## 📁 Project structure
+
+```text
+├── app.py                    # Streamlit UI: chat, approval cards, audit, evaluation
+├── build_erp.py              # Fake ERP CSV generator (seeded mismatches)
+├── config.py                 # Model name, step and row limits
+├── diagnose.py               # Quick check of Gemini connection and agent loop
+├── evaluation_questions.json # 20 benchmark questions
+├── eval_results.json         # Latest saved benchmark result
+├── data/                     # ERP CSVs + Olist CSVs
+├── src/
+│   ├── agent.py              # Gemini function-calling loop
+│   ├── tools.py              # Read tools: get_schema, run_sql, flag_anomalies
+│   ├── actions.py            # Proposals, allowlist, apply/reject, audit log
+│   ├── database.py           # DuckDB connections (read-only vs write), CSV loading
+│   ├── sql.py                # SQLGlot validation
+│   ├── llm.py                # Gemini client + retry, classic SQL/insight prompts
+│   ├── evaluation.py         # Agent benchmark runner
+│   └── schema.py, insights.py, analytics.py
+└── tests/                    # Offline tests (real DuckDB, fake Gemini client)
+```
+
+## ✅ Tests
+
+No API key needed:
 
 ```bash
 pip install -r requirements-dev.txt
 pytest
 ```
 
-## Deploy on Streamlit Cloud
+## 📝 Notes
 
-1. Push the repo (the four ERP CSVs in `data/` are committed; `analytics.duckdb` is rebuilt on startup).
-2. Create the app from `app.py`.
-3. Add the secret `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`) in the app settings.
+- **Reload CSVs** and **Regenerate demo data** recreate the tables from the CSVs, which resets changes applied through approvals (the audit log is kept).
+- Never commit your API key. `.env` is git-ignored.
 
-The Olist dataset is large and not committed, so on the cloud the Olist questions are skipped and the ERP agent runs on the demo data. Streamlit Cloud storage is ephemeral, so approved changes reset when the app restarts.
+## 👤 Author
 
-## Project structure
+**Neelesh** · B.Tech Engineering Physics, IIT Mandi · [GitHub](https://github.com/neeleshxq)
 
-```text
-├── app.py                  # Streamlit: chat, approval cards, audit, eval
-├── build_erp.py            # fake ERP CSV generator (seeded mismatches)
-├── config.py
-├── evaluation_questions.json
-├── data/                   # CSVs (ERP CSVs committed, Olist optional)
-├── src/
-│   ├── agent.py            # Gemini function-calling loop
-│   ├── tools.py            # read tools: get_schema, run_sql, flag_anomalies
-│   ├── actions.py          # proposals, allowlist, apply/reject, audit log
-│   ├── database.py         # DuckDB connections (read-only vs write), CSV loading
-│   ├── evaluation.py       # agent benchmark
-│   ├── llm.py              # Gemini client + retry, classic SQL/insight prompts
-│   ├── sql.py              # SQLGlot validation (unchanged)
-│   ├── schema.py, insights.py, analytics.py
-└── tests/
-```
-
-## Notes
-
-* "Reload CSVs" and "Regenerate demo data" recreate the tables from the CSVs, which resets changes applied through approvals (the audit log is kept).
-* If the Olist column names in your files differ from the standard Kaggle ones, the `olist_*` reference queries in `evaluation_questions.json` need a small edit.
-
-## License
+## 📄 License
 
 MIT
