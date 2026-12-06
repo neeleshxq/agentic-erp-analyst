@@ -1,0 +1,18 @@
+data/*
+!data/.gitkeep
+!data/vendors.csv
+!data/purchase_orders.csv
+!data/invoices.csv
+!data/inventory.csv
+.venv/
+__pycache__/
+*.pyc
+.env
+*.duckdb
+*.duckdb.wal
+.pytest_cache/
+
+# Olist data (geolocation is skipped: it is large and unused)
+!data/olist_*.csv
+!data/product_category_name_translation.csv
+data/olist_geolocation_dataset.csv

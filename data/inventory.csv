@@ -1,0 +1,25 @@
+item_id,item_name,vendor_id,stock,reorder_level,unit_cost
+I1,Corrugated Box L,V15,296,134,8.88
+I2,Corrugated Box M,V5,55,166,33.39
+I3,Pallet Wrap Roll,V3,528,217,38.09
+I4,Packing Tape,V13,122,117,52.34
+I5,Bubble Wrap,V18,291,134,31.02
+I6,Shipping Label Roll,V16,219,131,69.92
+I7,Steel Bolt M8,V8,97,59,50.86
+I8,Steel Nut M8,V3,306,123,35.28
+I9,Hex Key Set,V4,147,75,36.05
+I10,LED Panel 40W,V1,217,227,4.63
+I11,Power Cable 2m,V12,60,64,35.02
+I12,Circuit Board A1,V19,164,112,54.86
+I13,Rubber Gasket,V3,64,96,49.15
+I14,Industrial Adhesive 5L,V8,244,147,40.32
+I15,Cleaning Solvent 10L,V15,122,199,51.39
+I16,Wooden Pallet,V1,143,167,72.01
+I17,Cotton Fabric Roll,V18,385,169,13.48
+I18,Zip Ties 500pk,V19,387,163,24.63
+I19,Safety Gloves,V15,287,158,67.78
+I20,Safety Goggles,V16,249,100,9.43
+I21,Barcode Scanner,V19,229,147,24.37
+I22,Thermal Printer Paper,V13,217,229,22.68
+I23,Plastic Crate,V2,427,194,72.94
+I24,Foam Insert,V10,334,240,62.28
