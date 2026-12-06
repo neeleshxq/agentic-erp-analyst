@@ -76,8 +76,8 @@ flowchart TD
 
 | Table | Rows | Seeded problem |
 | ----- | ---- | -------------- |
-| `vendors` | 20 | – |
-| `purchase_orders` | 200 | – |
+| `vendors` | 20 | None (clean data) |
+| `purchase_orders` | 200 | None (clean data) |
 | `invoices` | 206 | ~12% billed at a different amount than the PO; 6 POs invoiced twice |
 | `inventory` | 24 | ~1/3 below reorder level |
 
